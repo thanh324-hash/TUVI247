@@ -8,3 +8,8 @@ The upstream v4.0 interpretation dataset is a separate release asset (674,976 ch
 
 The separately licensed quotations from Ni Haixia's Tian Ji are not included. Those quotations are outside the dataset's CC BY 4.0 grant and remain subject to the upstream CC BY-NC-SA 4.0 terms.
 The upstream open-source engine provides chart calculation and pattern detection; it does not include the upstream commercial judgment library, AI prompts, or hosted AI interpretation API.
+
+The Vietnamese hexagram names and image summaries in lib/iching/data/vietnamese-classics.json are adapted from Nhật Nguyệt, “64 quẻ Kinh Dịch” v1.1.2, CC BY 4.0. The source fields were selected and renamed, the hexagram ID was converted to a number, and the records were combined with classical Chinese text.
+Source: https://nhatnguyet.org/bang/64-que-kinh-dich
+License: https://creativecommons.org/licenses/by/4.0/
+The Tuan, Greater Image and Lesser Image passages are classical Zhouyi text from Wikisource. Each record preserves its Wikisource revision URL. The intermediate transcription is https://github.com/toastedqu/meihua/blob/main/app/data/classics.json.

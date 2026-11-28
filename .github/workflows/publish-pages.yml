@@ -2,7 +2,7 @@ name: Build and publish TUVI247
 on:
   push:
     branches: [main]
-    paths: ['app/**','lib/ziwei/**','package.json','tsconfig.json','next.config.js','.github/workflows/publish-pages.yml']
+    paths: ['app/**','lib/**','index.html','package.json','package-lock.json','tsconfig.json','next.config.js','.github/workflows/publish-pages.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,7 +22,8 @@ jobs:
       - run: npm run build
       - name: Publish static files to Pages root
         run: |
-          cp -R out/. .
+          # The live homepage is the checked-in, standalone Tử Vi application.
+          rsync -a --exclude='/index.html' out/ ./
           touch .nojekyll
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

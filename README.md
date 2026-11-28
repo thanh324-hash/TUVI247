@@ -1,5 +1,5 @@
 # TUVI247
-Website lập lá số Tử Vi Đẩu Số bằng tiếng Việt, triển khai tĩnh trên GitHub Pages.
+Website tiếng Việt để lập lá số Tử Vi Đẩu Số, gieo quẻ Kinh Dịch và tra cứu Chu Dịch. Website triển khai tĩnh trên GitHub Pages.
 
 ## Công nghệ
 - Next.js static export, React và TypeScript.
@@ -12,10 +12,15 @@ npm run dev
 
 ## Kiểm tra và build
 npm run typecheck
+npm run test:regression
 npm run build
 
 ## Triển khai
-Workflow .github/workflows/publish-pages.yml build static export và cập nhật thư mục gốc GitHub Pages. Giữ nguyên CNAME để không đổi tên miền.
+Workflow `.github/workflows/publish-pages.yml` build static export và cập nhật GitHub Pages từ thư mục gốc. Trang Tử Vi đang xuất bản là `index.html` ở gốc repo. Bản xuất Next.js cập nhật `/kinh-dich/` và các tài nguyên liên quan. Workflow giữ lại `index.html` gốc cùng `CNAME`.
+
+## Kinh Dịch
+
+Trang `/kinh-dich/` hỗ trợ đồng xu thật, gieo xu trực tuyến, nhập sáu hào và Mai Hoa theo hai hoặc ba số. Với Mai Hoa, hai số đầu lần lượt xác định thượng quái và hạ quái theo thứ tự Tiên thiên. Tổng hai số xác định hào động nếu bỏ trống số thứ ba. Kết quả dùng bộ quy tắc đọc Chu Hy và phần luận tiếng Việt của dự án. Thư viện tìm quẻ theo tên Việt, chữ Hán, pinyin, từ khóa hoặc số quẻ. Nguồn kinh văn và ghi công dữ liệu có trong `NOTICE` và trang tra cứu.
 
 ## Phạm vi
 Bộ máy nguồn hỗ trợ lập lá số, an sao, tứ hóa, đại hạn và nhận diện cách cục. Repo nguồn không cung cấp thư viện luận đoán thương mại, prompt AI hoặc API giải đoán; website không giả lập rằng các phần đó đã có.

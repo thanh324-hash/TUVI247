@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test:regression": "tsx --test tests/ziwei-regression.test.ts"
+    "test:regression": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "iztro": "^2.5.8",

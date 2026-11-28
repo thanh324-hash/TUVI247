@@ -1,4 +1,4 @@
-import { getHexagramByLines } from "./data";
+import { getHexagramByLines, getTrigram } from "./data";
 import type { Cast, Line, LineValue } from "./types";
 
 const VALID_VALUES = new Set<number>([6, 7, 8, 9]);
@@ -54,4 +54,21 @@ export function castCoins(random: () => number = Math.random): Cast {
   const coin = () => (random() < 0.5 ? 2 : 3);
   const values = Array.from({ length: 6 }, () => coin() + coin() + coin());
   return cast(values);
+}
+
+/** Mai Hoa by number, using the upper/lower Fu Xi order and one moving line. */
+export function castMaiHoa(upper: number, lower: number, moving?: number): Cast {
+  const numbers = moving === undefined ? [upper, lower] : [upper, lower, moving];
+  if (numbers.some(value => !Number.isSafeInteger(value) || value < 1)) {
+    throw new RangeError("Nhập số nguyên dương tối đa 9.007.199.254.740.991.");
+  }
+
+  const lowerLines = getTrigram(lower % 8 || 8).lines;
+  const upperLines = getTrigram(upper % 8 || 8).lines;
+  // Reduce each operand before adding to stay within the safe integer range.
+  const remainder = moving === undefined ? (upper % 6 + lower % 6) % 6 : moving % 6;
+  const position = remainder || 6;
+  return cast([...lowerLines, ...upperLines].map((line, index) =>
+    index + 1 === position ? (line ? 9 : 6) : (line ? 7 : 8),
+  ));
 }

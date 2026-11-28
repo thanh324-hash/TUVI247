@@ -1,10 +1,12 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { HEXAGRAMS, getHexagram } from '@/lib/iching/data';
-import { cast } from '@/lib/iching/cast';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { HEXAGRAMS } from '@/lib/iching/data';
+import classics from '@/lib/iching/data/vietnamese-classics.json';
+import { SiteHeader } from '../site-header';
+import { CastingForm, lineNames } from './casting-form';
 import { read } from '@/lib/iching/reading';
 import { relations } from '@/lib/iching/relations';
-import type { Cast, Hexagram } from '@/lib/iching/types';
+import type { Cast, Hexagram, Reading } from '@/lib/iching/types';
 import { buildVietnameseReading } from '@/lib/iching/vietnamese';
 
 const KEYWORDS: Record<string,string> = {
@@ -20,47 +22,109 @@ const KEYWORDS: Record<string,string> = {
   'Gradual Progress':'Tiến dần','Marriage':'Kết hợp','Abundance':'Sung túc','Wandering':'Dịch chuyển','Gentleness':'Mềm dẻo','Joy':'Niềm vui',
   'Dispersion':'Phân tán','Limitation':'Giới hạn','Sincerity':'Thành tín','Small Excess':'Điều chỉnh nhỏ','Completion':'Hoàn tất','Incompletion':'Chưa hoàn thành'
 };
+const TRIGRAM_NAMES = ['Càn', 'Đoài', 'Ly', 'Chấn', 'Tốn', 'Khảm', 'Cấn', 'Khôn'];
+const localNames = new Map(classics.map(record => [record.id, record]));
+const localName = (hexagram: Hexagram) => localNames.get(hexagram.id)?.name ?? hexagram.name;
+
+function searchKey(value: string) {
+ return value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ', 'd').trim();
+}
+
+function readingGuide(reading: Reading) {
+ const [first, second] = reading.lineNumbers;
+ if (reading.special) return reading.special === 'yong9' ? 'Đọc lời Dụng Cửu của quẻ Càn.' : 'Đọc lời Dụng Lục của quẻ Khôn.';
+ switch (reading.movingCount) {
+  case 0: return 'Đọc lời quẻ chủ.';
+  case 1: return `Đọc lời hào ${first} của quẻ chủ.`;
+  case 2: return `Đọc lời hào ${first} và ${second} của quẻ chủ, lấy hào trên làm chính.`;
+  case 3: return 'Đọc lời quẻ chủ và quẻ biến, lấy quẻ chủ làm chính.';
+  case 4: return `Đọc lời hào tĩnh ${first} và ${second} của quẻ biến, lấy hào dưới làm chính.`;
+  case 5: return `Đọc lời hào tĩnh ${first} của quẻ biến.`;
+  default: return 'Đọc lời quẻ biến.';
+ }
+}
+
+function ClassicalStudy({ hexagram }: { hexagram: Hexagram }) {
+ const record = localNames.get(hexagram.id);
+ return <div className="classical-study">
+  {record && <p className="image-vi">{record.imageVi}</p>}
+  <p className="classical-text"><strong>Lời quẻ</strong><br/><span lang="zh">{hexagram.guaCi}</span></p>
+  {record && <>
+   <p className="line-text"><strong>Thoán truyện</strong><br/><span lang="zh-Hans">{record.tuan}</span></p>
+   <p className="line-text"><strong>Đại tượng</strong><br/><span lang="zh-Hans">{record.xiang}</span></p>
+  </>}
+  {hexagram.yaoCi.map((line, index) => <p className="line-text" key={index}>
+   <strong>Hào {index + 1}</strong><br/><span lang="zh">{line}</span>
+   {record && <><br/><small>Tiểu tượng · <span lang="zh-Hans">{record.lineImages[index]}</span></small></>}
+  </p>)}
+  {hexagram.yong && <p className="line-text"><strong>{hexagram.id === 1 ? 'Dụng Cửu' : 'Dụng Lục'}</strong><br/><span lang="zh">{hexagram.yong}</span></p>}
+  {record && <p className="line-text"><a href={record.source}>Đối chiếu kinh văn trên Wikisource</a></p>}
+ </div>;
+}
+
 function HexagramLines({hexagram,moving=[]}:{hexagram:Hexagram;moving?:number[]}) {
- return <div className="hex-symbols" aria-label={hexagram.name}>{[...hexagram.lines].reverse().map((line,index)=>{const n=5-index;return <div className={'hex-line '+(line?'yang':'yin')} key={n} title={'Hào '+(n+1)+(moving.includes(n)?' · hào động':'')}>{line?<i/>:null}</div>;})}</div>;
+ return <div className="hex-symbols" role="img" aria-label={`Hình quẻ ${localName(hexagram)}${moving.length ? ', hào động ' + moving.map(i => i + 1).join(', ') : ''}`}>
+  {[...hexagram.lines].reverse().map((line, index) => {
+   const n = 5 - index;
+   return <div className={'hex-line ' + (line ? 'yang' : 'yin') + (moving.includes(n) ? ' moving' : '')}
+    key={n} title={'Hào ' + (n + 1) + (moving.includes(n) ? ' · hào động' : '')}>{line ? <i/> : null}</div>;
+  })}
+ </div>;
 }
 function HexagramCard({hexagram,label,moving=[],primary=false}:{hexagram:Hexagram;label:string;moving?:number[];primary?:boolean}) {
  return <article className={'hex-card '+(primary?'primary-hex':'')}>
   <span className="hex-number">{label} · QUẺ SỐ {hexagram.id}</span>
   <HexagramLines hexagram={hexagram} moving={moving}/>
-  <h3>{hexagram.name}</h3>
-  <div className="hex-meta">{hexagram.pinyin} · {KEYWORDS[hexagram.keyword]||hexagram.keyword}<br/>Thượng quái: {hexagram.upper} · Hạ quái: {hexagram.lower}</div>
+  <h3>{localName(hexagram)}</h3>
+  <div className="hex-meta"><span lang="zh">{hexagram.name}</span> · {KEYWORDS[hexagram.keyword]||hexagram.keyword}<br/>Thượng quái {TRIGRAM_NAMES[hexagram.upper - 1]} · Hạ quái {TRIGRAM_NAMES[hexagram.lower - 1]}</div>
   {moving.length>0?<div className="moving-list">{moving.map(n=><span className="moving-tag" key={n}>Hào {n+1} động</span>)}</div>:null}
  </article>;
 }
 export default function KinhDichPage() {
  const [question,setQuestion]=useState('');
  const [result,setResult]=useState<Cast|null>(null);
- const [coinFaces,setCoinFaces]=useState<Array<Array<number|null>>>(()=>Array.from({length:6},()=>[null,null,null]));
+ const [castVersion,setCastVersion]=useState(0);
  const [search,setSearch]=useState('');
  const [selected,setSelected]=useState<Hexagram|null>(null);
+ const catalogDetail = useRef<HTMLDivElement>(null);
+ useEffect(()=>{ if (selected) catalogDetail.current?.focus(); },[selected]);
  const reading=useMemo(()=>result?read(result):null,[result]);
  const vietnamese=useMemo(()=>result&&reading?buildVietnameseReading(result,reading,question):null,[result,reading,question]);
  const related=useMemo(()=>result?relations(result.primary):null,[result]);
- const filtered=useMemo(()=>HEXAGRAMS.filter(h=>(h.name+h.pinyin+KEYWORDS[h.keyword]).toLowerCase().includes(search.toLowerCase())),[search]);
- function setCoinFace(line:number,coin:number,value:number){setCoinFaces(previous=>previous.map((row,i)=>i===line?row.map((face,j)=>j===coin?value:face):row));setResult(null);}
- function resetCoins(){setCoinFaces(Array.from({length:6},()=>[null,null,null]));setResult(null);setSelected(null);}
- function completeCast(){if(coinFaces.some(row=>row.some(face=>face===null)))return;const values=coinFaces.map(row=>row.reduce<number>((sum,face)=>sum+(face??0),0));setResult(cast(values));setSelected(null);}
+ const filtered=useMemo(()=>{
+  const query=searchKey(search);
+  return HEXAGRAMS.filter(h=>/^\d+$/.test(query)
+   ? h.id === Number(query)
+   : searchKey(`${localName(h)} ${h.name} ${h.pinyin} ${KEYWORDS[h.keyword] ?? h.keyword}`).includes(query));
+ },[search]);
+ const relatedEntries = related ? [
+  { label: 'Quẻ hỗ', hexagram: related.nuclear },
+  { label: 'Quẻ đối', hexagram: related.opposite },
+  { label: 'Quẻ đảo', hexagram: related.inverse },
+ ] : [];
  return <main className="shell iching-page">
-  <header className="topbar"><a className="brand" href="/"><span className="seal">易</span><span><b>TỬ VI 247</b><small>LẬP LÁ SỐ · TRA CỨU · KHÁM PHÁ</small></span></a><nav className="main-nav" aria-label="Điều hướng chính"><a className="nav-link" href="/">Tử Vi</a><a className="nav-link active" href="/kinh-dich/">Kinh Dịch</a></nav><span className="top-note">Công cụ Kinh Dịch tiếng Việt</span></header>
-  <section className="iching-hero"><span className="kicker">CHU DỊCH · 64 QUẺ · 384 HÀO</span><h1>Gieo một quẻ,<br/><em>soi rõ điều đang băn khoăn</em></h1><p>Gieo quẻ bằng phương pháp ba đồng xu, lập đủ sáu hào từ dưới lên, xác định hào động và quẻ biến. Kết quả hiển thị căn cứ cổ văn cùng quy tắc đọc quẻ, không dùng AI để tự tạo số quẻ.</p></section>
-  <section className="iching-panel">
-   <div className="panel-title"><div><span className="kicker">BƯỚC 01 · KHỞI NIỆM</span><h2>Đặt câu hỏi trước khi gieo quẻ</h2></div><span className="step">01 / 03</span></div>
-   <div className="iching-question"><label>Câu hỏi của bạn <small style={{fontWeight:400,color:'var(--muted)'}}>Chỉ nêu một việc cụ thể, không dùng câu hỏi để quyết định quẻ</small><input value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ví dụ: Tôi có nên nhận lời công việc này không?"/></label></div>
-   <div className="coin-actions"><strong>Gieo bằng 3 đồng xu thật · ghi nhận từng hào</strong><p>Giữ nguyên một câu hỏi trong suốt lần gieo. Mỗi lượt, tung đồng thời 3 đồng xu rồi chọn đúng mặt xuất hiện: ngửa = 3 điểm, sấp = 2 điểm. Ghi đủ 6 lượt theo thứ tự hào 1 (dưới cùng) đến hào 6 (trên cùng). Hệ thống không tự random và không chọn quẻ từ nội dung câu hỏi.</p>
-    <div className="manual-cast">{coinFaces.map((row,line)=><div className="manual-line" key={line}><b>Hào {line+1} {line===0?'· dưới cùng':line===5?'· trên cùng':''}</b><div className="coin-picks">{row.map((face,coin)=><div className="coin-pick" key={coin}><small>Xu {coin+1}</small><div><button type="button" className={face===3?'selected':''} onClick={()=>setCoinFace(line,coin,3)}>Ngửa · 3</button><button type="button" className={face===2?'selected':''} onClick={()=>setCoinFace(line,coin,2)}>Sấp · 2</button></div></div>)}</div><span className="line-total">{row.every(face=>face!==null)?'Tổng '+row.reduce<number>((sum,face)=>sum+(face??0),0):'Chưa đủ 3 xu'}</span></div>)}</div>
-    <div className="manual-actions"><button className="primary" type="button" disabled={coinFaces.some(row=>row.some(face=>face===null))} onClick={completeCast}>LẬP QUẺ TỪ 18 MẶT XU →</button><button className="outline" type="button" onClick={resetCoins}>Xóa lượt gieo</button></div>
-   </div>
+  <SiteHeader page="kinh-dich"/>
+  <section className="iching-hero">
+   <h1>Kinh Dịch</h1>
+   <p>Gieo quẻ, xem lời quẻ và tra cứu 64 quẻ Chu Dịch.</p>
+   <nav className="iching-quick-nav" aria-label="Các mục Kinh Dịch">
+    <a href="#lap-que">Lập quẻ</a>
+    <a href="#thu-vien-que">Tra cứu 64 quẻ</a>
+   </nav>
+  </section>
+  <section className="iching-panel" id="lap-que" aria-labelledby="lap-que-title">
+   <div className="panel-title"><h2 id="lap-que-title">Lập quẻ</h2></div>
+   <div className="iching-question"><label>Câu hỏi của bạn (tùy chọn)
+    <input value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Ví dụ: Tôi cần cân nhắc gì về công việc mới?"/>
+   </label></div>
+   <CastingForm key={castVersion} onCast={setResult} onClear={()=>setResult(null)}/>
+   <p role="status" className="iching-status">{result && `Đã lập quẻ ${result.primary.id} · ${localName(result.primary)}.`}</p>
   </section>
   {result&&reading?<section className="iching-panel" id="ket-qua-que">
-   <div className="panel-title"><div><span className="kicker">BƯỚC 02 · KẾT QUẢ LẬP QUẺ</span><h2>{question.trim()||'Quẻ vừa gieo'}</h2></div><button className="outline" onClick={resetCoins}>Gieo lượt mới</button></div>
-   <div className="coin-values">{result.values.map((v,i)=><div className="coin-value" key={i}><b>{v}</b><span>Hào {i+1} · {v===6?'Lão âm':v===7?'Thiếu dương':v===8?'Thiếu âm':'Lão dương'}</span></div>)}</div>
-   <div className="iching-results"><HexagramCard hexagram={result.primary} label="BẢN QUẺ" moving={result.moving} primary/><HexagramCard hexagram={result.changed} label="BIẾN QUẺ"/></div>
-   <div className="reading-box"><h4>Quy tắc đọc quẻ theo Chu Hy</h4><p>{reading.guide}</p><p>Số hào động: <strong>{reading.movingCount}</strong>{reading.lineNumbers.length?' · Hào được chọn: '+reading.lineNumbers.join(', '):''}{reading.primaryWeight?' · Trọng số bản quẻ: 70%':''}</p>{reading.texts.map((t,i)=><p className="classical-text" key={i}><strong>{t.source==='primary'?'Bản quẻ':t.source==='changed'?'Biến quẻ':'Cả hai'}{t.type==='guaCi'?' · Quái từ':t.type==='yaoCi'?' · Hào '+t.line:' · Dụng từ'}:</strong> {t.text}</p>)}</div>
+   <div className="panel-title"><div><span className="kicker">BƯỚC 02 · KẾT QUẢ LẬP QUẺ</span><h2>{question.trim()||'Quẻ vừa gieo'}</h2></div><button className="outline" onClick={()=>{setResult(null);setCastVersion(version=>version+1);document.getElementById('lap-que-title')?.scrollIntoView();}}>Gieo lượt mới</button></div>
+   <div className="coin-values">{result.values.map((v,i)=><div className="coin-value" key={i}><b>{v}</b><span>Hào {i+1} · {lineNames[v]}</span></div>)}</div>
+   <div className="iching-results"><HexagramCard hexagram={result.primary} label="QUẺ CHỦ" moving={result.moving} primary/>{result.moving.length ? <HexagramCard hexagram={result.changed} label="QUẺ BIẾN"/> : <p className="no-change">Sáu hào đều tĩnh.</p>}</div>
+   <div className="reading-box"><h4>Quy tắc đọc quẻ theo Chu Hy</h4><p>{readingGuide(reading)}</p><p>Số hào động: <strong>{reading.movingCount}</strong>{reading.lineNumbers.length?' · Hào được chọn: '+reading.lineNumbers.join(', '):''}</p>{reading.texts.map((t,i)=><p className="classical-text" key={i}><strong>{t.source==='primary'?'Bản quẻ':t.source==='changed'?'Biến quẻ':'Cả hai'}{t.type==='guaCi'?' · Quái từ':t.type==='yaoCi'?' · Hào '+t.line:' · Dụng từ'}:</strong> {t.text}</p>)}</div>
    {vietnamese?<section className="vi-reading" aria-label="Luận giải tiếng Việt">
     <div className="vi-reading-head"><span className="kicker">LUẬN GIẢI TIẾNG VIỆT · DỰA TRÊN BẢN QUẺ VÀ HÀO ĐỘNG</span><h3>Luận giải tập trung vào câu hỏi</h3><p>{vietnamese.questionNote}</p><span className="vi-topic">{vietnamese.topicLabel}</span></div>
     <div className="vi-answer"><small>TRẢ LỜI TRỌNG TÂM</small><p>{vietnamese.answer}</p></div>
@@ -70,22 +134,40 @@ export default function KinhDichPage() {
      <article className="vi-caution"><h4>Điều cần thận trọng</h4><p>{vietnamese.caution}</p></article>
     </div>
     {vietnamese.movingInterpretations.length>0?<div className="vi-lines"><h4>Các hào được chọn theo quy tắc Chu Hy</h4>{vietnamese.movingInterpretations.map(item=><article key={item.source+item.hexagramName+item.line}>
-      <b>{item.sourceLabel} · {item.hexagramName} · Hào {item.line}</b><p><strong>{item.position}</strong> — {item.lineNature}</p>
+      <b>{item.sourceLabel} · {localName(item.source === 'changed' ? result.changed : result.primary)} · Hào {item.line}</b><p><strong>{item.position}</strong> — {item.lineNature}</p>
       <p>{item.interpretation}</p><p><strong>Áp dụng cho câu hỏi:</strong> {item.topicAdvice}</p>
       <p><strong>Hướng hành động:</strong> {item.action}</p><p><strong>Điều cần tránh:</strong> {item.caution}</p>
       <small>Nguyên văn: {item.classical}</small><small>Đối chiếu bản dịch James Legge (1882): {item.english}</small>
      </article>)}</div>:<div className="vi-lines"><h4>Đọc quái từ theo quy tắc Chu Hy</h4>{vietnamese.sourceTexts.map((item,i)=><article key={i}>
       <b>{item.sourceLabel} · {item.type==="yong"?"Dụng từ đặc biệt": "Quái từ"}</b><p>{item.text}</p>{item.english?<small>Đối chiếu bản dịch James Legge (1882): {item.english}</small>:null}
      </article>)}</div>}
-    <div className="vi-transition"><h4>Đối chiếu biến quẻ và các quan hệ</h4><p>{vietnamese.changedNote}</p><p>{vietnamese.nuclearNote}</p></div>
-    <p className="vi-method">{vietnamese.questionNote} {vietnamese.sourceNote}</p>
+    <div className="vi-transition"><h4>Đối chiếu biến quẻ và các quan hệ</h4><p>{result.moving.length ? vietnamese.changedNote : 'Quẻ này có sáu hào tĩnh. Đọc lời quẻ chủ.'}</p><p>{vietnamese.nuclearNote}</p></div>
+    <p className="vi-method">{vietnamese.sourceNote}</p>
    </section>:null}
-   {related?<><h3 style={{fontFamily:'Playfair Display,serif',color:'var(--wine-dark)',margin:'22px 0 10px'}}>Các quan hệ của bản quẻ</h3><div className="relations-grid">{[['Quẻ hỗ',related.nuclear],['Quẻ đối',related.opposite],['Quẻ đảo',related.inverse]].map(([label,h])=><div className="relation-item" key={String(label)}><b>{String(label)}</b><HexagramLines hexagram={h as Hexagram}/><span>{(h as Hexagram).name} · số {(h as Hexagram).id}</span></div>)}</div></>:null}
-   <details className="classical-details"><summary>Xem toàn bộ quái từ và sáu hào của bản quẻ</summary><p className="line-text"><strong>Quái từ:</strong> {result.primary.guaCi}</p>{result.primary.yaoCi.map((line,i)=><p className="line-text" key={i}><strong>Hào {i+1}{result.moving.includes(i)?' · ĐANG ĐỘNG':''}:</strong> {line}</p>)}</details>
-   <details className="classical-details"><summary>Xem toàn bộ quái từ và sáu hào của biến quẻ</summary><p className="line-text"><strong>Quái từ:</strong> {result.changed.guaCi}</p>{result.changed.yaoCi.map((line,i)=><p className="line-text" key={i}><strong>Hào {i+1}:</strong> {line}</p>)}</details>
+   <h3 className="relation-heading">Các quan hệ của quẻ chủ</h3>
+   <div className="relations-grid">{relatedEntries.map(({ label, hexagram })=><div className="relation-item" key={label}>
+    <b>{label}</b><HexagramLines hexagram={hexagram}/><span>{localName(hexagram)} · số {hexagram.id}</span>
+   </div>)}</div>
+   <details className="classical-details"><summary>Xem kinh văn quẻ chủ</summary><ClassicalStudy hexagram={result.primary}/></details>
+   {result.moving.length > 0 && <details className="classical-details"><summary>Xem kinh văn quẻ biến</summary><ClassicalStudy hexagram={result.changed}/></details>}
   </section>:null}
-  <section className="iching-panel"><div className="panel-title"><div><span className="kicker">BƯỚC 03 · TRA CỨU</span><h2>Thư viện 64 quẻ</h2></div><span className="step">64 QUẺ</span></div><input className="hex-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm theo tên quẻ, pinyin hoặc từ khóa..." aria-label="Tìm quẻ"/><div className="hex-library">{filtered.map(h=><button type="button" key={h.id} onClick={()=>setSelected(h)}><b>{h.id}. {h.name}</b><small>{KEYWORDS[h.keyword]||h.keyword}</small></button>)}</div>{selected?<div className="reading-box"><button className="outline" type="button" onClick={()=>setSelected(null)}>Đóng</button><HexagramCard hexagram={selected} label="TRA CỨU"/><p className="classical-text"><strong>Quái từ:</strong> {selected.guaCi}</p>{selected.yaoCi.map((line,i)=><p className="line-text" key={i}><strong>Hào {i+1}:</strong> {line}</p>)}</div>:null}</section>
+  <section className="iching-panel" id="thu-vien-que" aria-labelledby="thu-vien-title">
+   <div className="panel-title"><h2 id="thu-vien-title">Thư viện 64 quẻ</h2></div>
+   <label className="cast-method">Tìm quẻ
+    <input className="hex-search" type="search" value={search} onChange={e=>{setSearch(e.target.value);setSelected(null);}}
+     placeholder="Tên Việt, chữ Hán, pinyin, từ khóa hoặc số quẻ"/>
+   </label>
+   {selected && <div className="reading-box catalog-reading" tabIndex={-1} ref={catalogDetail} aria-label="Chi tiết quẻ">
+    <button className="outline" type="button" onClick={()=>setSelected(null)}>Đóng quẻ đang xem</button>
+    <HexagramCard hexagram={selected} label="TRA CỨU"/><ClassicalStudy hexagram={selected}/>
+   </div>}
+   {filtered.length ? <div className="hex-library">{filtered.map(h=><button type="button" key={h.id}
+    aria-pressed={selected?.id === h.id} onClick={()=>setSelected(h)}>
+     <b>{h.id}. {localName(h)}</b><small>{KEYWORDS[h.keyword] || h.keyword}</small>
+   </button>)}</div> : <p role="status" className="cast-help">Không tìm thấy quẻ phù hợp.</p>}
+
+  </section>
   <p className="iching-note">Kinh Dịch là hệ thống văn bản cổ truyền. Cổ văn được giữ nguyên chữ Hán; bản dịch đối chiếu tiếng Anh của James Legge (1882) thuộc phạm vi công cộng; phần diễn giải tiếng Việt là nội dung ứng dụng biên soạn riêng, không thay thế khảo chứng học thuật. Kết quả dùng để tham khảo và tự suy xét, không phải dự báo chắc chắn hay căn cứ duy nhất cho quyết định quan trọng.</p>
-  <footer className="iching-footer"><b>TỬ VI 247</b> · <a href="/">Tử Vi</a> · <a href="/kinh-dich/">Kinh Dịch</a><br/>Engine tính quẻ dựa trên iching-kit (MIT); cổ văn Chu Dịch thuộc phạm vi công cộng; bản dịch đối chiếu James Legge (1882) thuộc phạm vi công cộng.</footer>
+  <footer className="iching-footer"><b>TỬ VI 247</b> · <a href="/">Tử Vi</a> · <a href="/kinh-dich/">Kinh Dịch</a><br/>Engine tính quẻ dựa trên iching-kit (MIT); cổ văn Chu Dịch thuộc phạm vi công cộng; bản dịch đối chiếu James Legge (1882) thuộc phạm vi công cộng.<br/>Tên quẻ và tóm tắt tượng quẻ từ <a href="https://nhatnguyet.org/bang/64-que-kinh-dich">Nhật Nguyệt</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</footer>
  </main>;
 }
